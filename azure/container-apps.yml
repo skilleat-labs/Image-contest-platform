@@ -1,0 +1,142 @@
+# Azure Container Apps — KMI AI 이미지 콘테스트
+# Deploy with:
+#   az containerapp compose create \
+#     --resource-group <rg> \
+#     --environment <env-name> \
+#     --compose-file-path azure/container-apps.yml
+#
+# Or apply each app individually:
+#   az containerapp create --resource-group <rg> --environment <env-name> \
+#       --yaml azure/container-apps.yml
+
+# ── Shared environment (create once) ─────────────────────────────────────────
+# az containerapp env create \
+#   --name kmi-env \
+#   --resource-group <rg> \
+#   --location koreacentral \
+#   --storage-name kmi-nas \
+#   --azure-file-account-name <storage-account> \
+#   --azure-file-account-key <key> \
+#   --azure-file-share-name pb-data \
+#   --storage-type AzureFile \
+#   --access-mode ReadWrite
+
+# ── PocketBase Container App ──────────────────────────────────────────────────
+apiVersion: 2024-03-01
+type: Microsoft.App/containerApps
+name: kmi-pocketbase
+properties:
+  managedEnvironmentId: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<RESOURCE_GROUP>/providers/Microsoft.App/managedEnvironments/kmi-env
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: false            # Internal only; frontend calls it over VNet
+      targetPort: 8090
+      transport: http
+      allowInsecure: false
+      traffic:
+        - latestRevision: true
+          weight: 100
+    registries:
+      - server: <ACR_NAME>.azurecr.io
+        identity: system
+  template:
+    revisionSuffix: v1
+    containers:
+      - name: pocketbase
+        image: <ACR_NAME>.azurecr.io/kmi-pocketbase:latest
+        resources:
+          cpu: 0.5
+          memory: 1Gi
+        env:
+          - name: PB_DATA_DIR
+            value: /pb/pb_data
+        volumeMounts:
+          - volumeName: pb-nas-volume
+            mountPath: /pb/pb_data
+        probes:
+          - type: Liveness
+            httpGet:
+              path: /api/health
+              port: 8090
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          - type: Readiness
+            httpGet:
+              path: /api/health
+              port: 8090
+            initialDelaySeconds: 5
+            periodSeconds: 10
+    volumes:
+      - name: pb-nas-volume
+        storageType: AzureFile
+        storageName: kmi-nas        # Must match env storage name
+    scale:
+      minReplicas: 1
+      maxReplicas: 1                # Single replica to avoid split-brain on SQLite
+
+---
+
+# ── Frontend Container App ────────────────────────────────────────────────────
+apiVersion: 2024-03-01
+type: Microsoft.App/containerApps
+name: kmi-frontend
+properties:
+  managedEnvironmentId: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<RESOURCE_GROUP>/providers/Microsoft.App/managedEnvironments/kmi-env
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: true               # Publicly accessible
+      targetPort: 3000
+      transport: http
+      allowInsecure: false
+      traffic:
+        - latestRevision: true
+          weight: 100
+      customDomains:
+        - name: contest.kmi.example.com
+          bindingType: SniEnabled
+          certificateId: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<RESOURCE_GROUP>/providers/Microsoft.App/managedEnvironments/kmi-env/certificates/<CERT_ID>
+    registries:
+      - server: <ACR_NAME>.azurecr.io
+        identity: system
+  template:
+    revisionSuffix: v1
+    containers:
+      - name: frontend
+        image: <ACR_NAME>.azurecr.io/kmi-frontend:latest
+        resources:
+          cpu: 0.5
+          memory: 1Gi
+        env:
+          - name: NODE_ENV
+            value: production
+          # Client-side URL — must be publicly reachable
+          - name: NEXT_PUBLIC_PB_URL
+            value: https://kmi-pocketbase.internal.<ENV_DOMAIN>
+          # Server-side internal URL (for SSR / API routes)
+          - name: PB_URL
+            value: http://kmi-pocketbase
+          - name: PB_HOST
+            value: kmi-pocketbase
+        probes:
+          - type: Liveness
+            httpGet:
+              path: /api/ip
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          - type: Readiness
+            httpGet:
+              path: /api/ip
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+    scale:
+      minReplicas: 1
+      maxReplicas: 3
+      rules:
+        - name: http-scaling
+          http:
+            metadata:
+              concurrentRequests: "30"

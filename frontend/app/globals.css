@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap');
+
+@layer base {
+  html {
+    font-family: 'Inter', 'Noto Sans KR', sans-serif;
+  }
+
+  body {
+    @apply bg-gray-950 text-gray-100 min-h-screen;
+  }
+
+  * {
+    @apply box-border;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500
+           text-white font-semibold py-2 px-5 rounded-xl transition-all duration-200
+           shadow-lg shadow-purple-900/30 hover:shadow-purple-700/40 active:scale-95
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+
+  .btn-secondary {
+    @apply bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium py-2 px-5 rounded-xl
+           transition-all duration-200 border border-gray-700 hover:border-gray-600
+           active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .card {
+    @apply bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden
+           hover:border-gray-700 transition-all duration-200;
+  }
+
+  .input-field {
+    @apply bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-gray-100
+           placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-1
+           focus:ring-purple-500 transition-colors duration-200 w-full;
+  }
+
+  .badge-pending {
+    @apply bg-yellow-900/50 text-yellow-400 border border-yellow-800 text-xs px-2 py-0.5 rounded-full;
+  }
+
+  .badge-approved {
+    @apply bg-green-900/50 text-green-400 border border-green-800 text-xs px-2 py-0.5 rounded-full;
+  }
+
+  .badge-rejected {
+    @apply bg-red-900/50 text-red-400 border border-red-800 text-xs px-2 py-0.5 rounded-full;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #4b5563 transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: #4b5563;
+    border-radius: 3px;
+  }
+}
